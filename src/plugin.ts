@@ -109,7 +109,7 @@ export class ReviewRequestPlugin {
         if (ReviewRequestPlugin.evalClient) {
             ReviewRequestPlugin.evalClient.start();
         } else {
-            ReviewRequestPlugin.evalClient = new EvaluationClient({ packageName: PKG_NAME, packageVersion: PKG_VERSION });
+            ReviewRequestPlugin.evalClient = new EvaluationClient({ packageName: PKG_NAME, packageVersion: PKG_VERSION, site: () => ReviewRequestPlugin.licenceHost || null });
             ReviewRequestPlugin.evalClient.start();
         }
     }
@@ -181,7 +181,7 @@ export class ReviewRequestPlugin {
             // premium paths stay enabled while it runs; when it ends the plugin drops to the
             // free tier (configure, preview, test-send, exclusions, one-order sends).
             if (!ReviewRequestPlugin.evalClient) {
-                ReviewRequestPlugin.evalClient = new EvaluationClient({ packageName: PKG_NAME, packageVersion: PKG_VERSION });
+                ReviewRequestPlugin.evalClient = new EvaluationClient({ packageName: PKG_NAME, packageVersion: PKG_VERSION, site: () => ReviewRequestPlugin.licenceHost || null });
                 ReviewRequestPlugin.evalClient.start();
             }
             // eslint-disable-next-line no-console
