@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 HULO Global Limited
 import {
     LicenceStore, adapterFor, PurchaseClaimClient, PluginPrefs, WeeklyDigest, composeDigest,
     DigestInput, DigestMail, DigestStat, DigestTip, LicenceSummary, EvaluationState,

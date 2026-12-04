@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 HULO Global Limited
 /**
  * The review-invitation e-mail. The subject and body are editable per channel
  * in the admin; the body renders, unchanged, inside a mail-client-safe card

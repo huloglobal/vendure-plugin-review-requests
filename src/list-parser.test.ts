@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 HULO Global Limited
 import { describe, expect, it } from 'vitest';
 import { firstNameOf, isEmail, isHeader, MAX_LIST_LINES, normaliseList, parseList, readList } from './list-parser';
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 HULO Global Limited
 /**
  * The review page an invitation links to: which platform a link template is
  * for, whether the page is set at all, and what the merchant typed or pasted

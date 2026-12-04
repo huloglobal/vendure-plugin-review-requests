@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 HULO Global Limited
 /**
  * The "invite these customers" list: pasted lines or a CSV file of name and
  * e-mail (a port of the WordPress edition's Manual.php, same rules).
