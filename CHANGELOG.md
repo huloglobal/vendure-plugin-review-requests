@@ -4,6 +4,11 @@ All notable changes to `@huloglobal/vendure-plugin-review-requests` are document
 here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); this project
 follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.1] — 2026-12-10
+
+### Security
+- Stats: a non-numeric `days` parameter no longer reaches the SQL interval (was a 500); the window is clamped to 1..365 days.
+
 ## [0.19.0] — 2026-12-04
 
 ### Changed
