@@ -1621,7 +1621,9 @@ export class ReviewRequestService implements OnModuleInit {
 
     // ── Stats + log for the admin ───────────────────────────────────────
     async stats(days = 30, scope: ChannelScope = null): Promise<any> {
-        const d = Math.max(1, Math.min(days, 365));
+        // `?days=abc` used to pass NaN into the INTERVAL parameter (a SQL error, so a 500).
+        const n = Math.floor(Number(days));
+        const d = Number.isFinite(n) ? Math.max(1, Math.min(n, 365)) : 30;
         const { sql: logScope, params: lp } = scopeFilter(scope, 'channelId');
         // `clicked` counts invitations from this window whose review link was opened — the click-through denominator is `sent`.
         const [totals] = await this.db.query(
