@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 HULO Global Limited
 import { mergeConfig } from '@vendure/core';
-import { createTestEnvironment, registerInitializer, MysqlInitializer, testConfig } from '@vendure/testing';
+import { createTestEnvironment, testConfig } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { createHmac } from 'crypto';
 import { initialData } from '../../../e2e-shared/initial-data';
+import { e2eDatabase, infoSchemaScope } from '../../../e2e-shared/db';
 import { ReviewRequestPlugin } from '../src/plugin';
 import { ReviewRequestService } from '../src/review-request.service';
 
@@ -13,23 +14,16 @@ import { ReviewRequestService } from '../src/review-request.service';
  * against real MariaDB — skipped unless creds are provided via env:
  *   RR_E2E_DB_HOST RR_E2E_DB_PORT RR_E2E_DB_USER RR_E2E_DB_PASS
  */
-const DB = process.env.RR_E2E_DB_HOST
-    ? { host: process.env.RR_E2E_DB_HOST, port: Number(process.env.RR_E2E_DB_PORT || 3306),
-        username: process.env.RR_E2E_DB_USER || 'root', password: process.env.RR_E2E_DB_PASS || '' }
-    : null;
+const DB = e2eDatabase({ legacyPrefix: 'RR' });
 
 const PORT = 3064;
 const BASE = `http://localhost:${PORT}`;
-const run = DB ? describe : describe.skip;
+const run = DB.describe;
 
-run('@huloglobal/vendure-plugin-review-requests (MariaDB)', () => {
-    registerInitializer('mysql', new MysqlInitializer());
+run(`@huloglobal/vendure-plugin-review-requests (${DB.label})`, () => {
     const config = mergeConfig(testConfig, {
         apiOptions: { port: PORT },
-        dbConnectionOptions: {
-            type: 'mysql' as const, host: DB!.host, port: DB!.port,
-            username: DB!.username, password: DB!.password, database: 'hulo_rr_e2e', synchronize: true,
-        },
+        dbConnectionOptions: DB.dbConnectionOptions,
         plugins: [ReviewRequestPlugin.init({ publicBaseUrl: BASE, optOutSecret: 'e2e-secret' })],
     });
     const { server, adminClient } = createTestEnvironment(config);
@@ -40,16 +34,18 @@ run('@huloglobal/vendure-plugin-review-requests (MariaDB)', () => {
     /** Insert a row, filling every NOT NULL column without a default (Vendure entities have many). */
     async function insertRow(table: string, values: Record<string, any>): Promise<number> {
         const db = (svc() as any).db;
+        const pg = DB.engine === 'postgres';
         const cols: any[] = await db.query(
-            `SELECT COLUMN_NAME AS name, DATA_TYPE AS type, IS_NULLABLE AS nullable, COLUMN_DEFAULT AS dflt, EXTRA AS extra
-             FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?`, [table]);
+            `SELECT COLUMN_NAME AS name, DATA_TYPE AS type, IS_NULLABLE AS nullable, COLUMN_DEFAULT AS dflt, ${pg ? "''" : 'EXTRA'} AS extra
+             FROM information_schema.columns WHERE ${infoSchemaScope(DB)} AND table_name = ?`, [table]);
         const row: Record<string, any> = { ...values };
         for (const c of cols) {
             if (c.name in row || c.nullable === 'YES' || (c.dflt !== null && c.dflt !== undefined) || /auto_increment/i.test(c.extra || '')) continue;
-            row[c.name] = /int|decimal|double|float/i.test(c.type) ? 0 : /date|time/i.test(c.type) ? new Date() : '';
+            row[c.name] = /int|decimal|double|float|numeric|real/i.test(c.type) ? 0 : /bool/i.test(c.type) ? false : /date|time/i.test(c.type) ? new Date() : '';
         }
+        if (pg) for (const k of Object.keys(row)) if (cols.some(c => c.name === k && /bool/i.test(c.type))) row[k] = !!row[k];
         const keys = Object.keys(row);
-        const r = await db.query(`INSERT INTO \`${table}\` (${keys.map(k => `\`${k}\``).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`, keys.map(k => row[k]));
+        const r = await db.query(`INSERT INTO \`${table}\` (${keys.map(k => `\`${k}\``).join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`, keys.map(k => row[k]), { needInsertId: true });
         return Number(r.insertId);
     }
     async function seedCustomer(email: string, firstName = 'Sam'): Promise<number> {
@@ -59,13 +55,18 @@ run('@huloglobal/vendure-plugin-review-requests (MariaDB)', () => {
     let orderIdsBumped = false;
     async function seedOrder(customerId: number, channelIds: number[], daysAgo = 25): Promise<number> {
         // Earlier tests write review_log rows for low order ids (1, 2, 3, …): keep seeded orders clear of them.
-        if (!orderIdsBumped) { await (svc() as any).db.query('ALTER TABLE `order` AUTO_INCREMENT = 100000'); orderIdsBumped = true; }
+        if (!orderIdsBumped) {
+            await (svc() as any).db.query(DB.engine === 'postgres'
+                ? `SELECT setval(pg_get_serial_sequence('"order"', 'id'), 100000)`
+                : 'ALTER TABLE `order` AUTO_INCREMENT = 100000');
+            orderIdsBumped = true;
+        }
         const code = 'E2E' + Math.random().toString(36).slice(2, 12).toUpperCase();
         const id = await insertRow('order', {
             code, state: 'Delivered', active: 0, customerId, subTotal: 4000, subTotalWithTax: 4800,
             orderPlacedAt: new Date(Date.now() - daysAgo * 86_400_000), currencyCode: 'GBP', type: 'Regular',
         });
-        for (const ch of channelIds) await (svc() as any).db.query('INSERT INTO order_channels_channel (orderId, channelId) VALUES (?, ?)', [id, ch]);
+        for (const ch of channelIds) await (svc() as any).db.query('INSERT INTO order_channels_channel (`orderId`, `channelId`) VALUES (?, ?)', [id, ch]);
         return id;
     }
     /** Route the service's SMTP to an in-memory recorder for the duration of `fn` (no real mail). */
@@ -494,7 +495,7 @@ run('@huloglobal/vendure-plugin-review-requests (MariaDB)', () => {
                 expect((await http(`send-order/${order}`, { method: 'POST', body: JSON.stringify({ force: true }) })).status).toBe(200);
                 expect(sent).toHaveLength(2);
             });
-            const notes: any[] = await db().query(`SELECT data FROM history_entry WHERE orderId = ? AND type = 'ORDER_NOTE'`, [order]);
+            const notes: any[] = await db().query(`SELECT data FROM history_entry WHERE \`orderId\` = ? AND type = 'ORDER_NOTE'`, [order]);
             expect(notes.length).toBe(2);
             expect(String(notes[0].data)).toContain('Review invitation e-mailed to free-send@example.com');
             const log: any[] = await db().query(`SELECT status, reason FROM review_log WHERE orderId = ? ORDER BY id`, [order]);
@@ -606,7 +607,7 @@ run('@huloglobal/vendure-plugin-review-requests (MariaDB)', () => {
                 expect(inv.skipped).toBe(1); // ids[0] already invited
                 expect(sent).toHaveLength(22);
             });
-            const notes: any[] = await db().query(`SELECT id FROM history_entry WHERE orderId = ? AND type = 'ORDER_NOTE'`, [ids[20]]);
+            const notes: any[] = await db().query(`SELECT id FROM history_entry WHERE \`orderId\` = ? AND type = 'ORDER_NOTE'`, [ids[20]]);
             expect(notes).toHaveLength(1);
         });
 

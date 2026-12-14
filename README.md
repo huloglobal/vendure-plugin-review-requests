@@ -234,8 +234,9 @@ https://huloglobal.com/vendure-plugins/review-requests/.
 
 ## Compatibility
 
-Vendure `>=3.5 <4`. MySQL / MariaDB / PostgreSQL (every statement is checked
-against PostgreSQL 17 and MariaDB by the corpus test in `tests/`). Tables are created on
+Vendure `>=3.5 <4`. MySQL 8 / MariaDB / PostgreSQL (the e2e suite runs on MySQL 8.4,
+MariaDB and PostgreSQL 17, and the corpus test in `tests/` checks every statement against
+PostgreSQL 17). Tables are created on
 boot. Sends via your SMTP (`SMTP_SERVER` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM`,
 or pass `smtp` to `init()`).
 
