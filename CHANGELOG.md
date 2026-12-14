@@ -4,6 +4,15 @@ All notable changes to `@huloglobal/vendure-plugin-review-requests` are document
 here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/); this project
 follows [semantic versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.19.2] — 2026-12-14
+
+### Fixed
+- **MySQL 8.** The indexes `idx_rl_status` and `idx_rl_clicked` are added to an existing `review_log` table with `CREATE INDEX IF NOT EXISTS`, which MySQL 8 rejects. The error was ignored, so on MySQL 8 those indexes could be missing (`idx_rl_clicked` always was). Licence SDK 0.16.1 turns that into an `information_schema` check and a plain `CREATE INDEX`. Nothing changes on MariaDB or PostgreSQL.
+- Needs `@huloglobal/vendure-licence-sdk` 0.16.1 or later (MySQL 8 support; ids as numbers on PostgreSQL).
+
+### Changed
+- Checked on MySQL 8.4, MariaDB 12 and PostgreSQL 17: the full end-to-end suite passes on each, as a fresh install and as an upgrade from 0.19.1 and 0.16.6.
+
 ## [0.19.1] — 2026-12-10
 
 ### Security
